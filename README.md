@@ -1,68 +1,56 @@
-# Mafer Ferretería — Prototipo ecommerce (frontend)
+# Mafer Ferretería — Ecommerce
 
-Prototipo en React + Vite. Todo corre en el navegador: los datos se guardan en `localStorage` y las integraciones (Andreani, Mercado Pago) están simuladas.
+Tienda online de Mafer Ferretería Industrial. Se construye de forma incremental: cada iteración pasa por análisis, diseño, desarrollo, testing, prueba con Mafer y despliegue a producción (ver `docs/iteraciones/`).
 
-## Cómo correrlo
+| Carpeta | Qué es | Dónde se despliega |
+| --- | --- | --- |
+| `frontend/` | React + Vite. Hoy es el prototipo completo, con datos en el navegador. | Vercel |
+| `backend/` | API en Node + Express + Prisma (PostgreSQL). | Render |
+| `docs/` | Notas de cada iteración. | — |
+
+## Correr en local
+
+Requisitos: Node 22 y PostgreSQL 16 (o una base gratuita de Neon).
 
 ```bash
+# Backend
+cd backend
+cp .env.example .env        # completar DATABASE_URL
 npm install
-npm run dev          # desarrollo en http://localhost:5173
-npm run build        # build de producción en dist/
-npm run build:single # un único index.html autocontenido en dist-single/
+npm run db:deploy           # aplica las migraciones
+npm run dev                 # http://localhost:3000/api/health
+
+# Frontend (en otra terminal)
+cd frontend
+npm install
+npm run dev                 # http://localhost:5173
 ```
 
-## Cuentas de prueba
+Comandos útiles en cada carpeta: `npm run lint`, `npm test`. En `backend/`, `npm run db:migrate` crea una migración nueva después de cambiar `prisma/schema.prisma`.
 
-| Rol     | Email             | Contraseña |
-|---------|-------------------|------------|
-| Admin   | admin@mafer.com   | admin123   |
-| Cliente | cliente@demo.com  | demo123    |
+### Cuentas de prueba del prototipo
 
-## Funcionalidades
+| Rol | Email | Contraseña |
+| --- | --- | --- |
+| Admin | admin@mafer.com | admin123 |
+| Cliente | cliente@demo.com | demo123 |
 
-**Tienda**
-- Inicio con hero, categorías, ofertas, destacados y marcas.
-- Catálogo con búsqueda, filtros (categoría, marca, precio, ofertas, stock) y orden.
-- Ficha de producto con galería, cuotas, precio por transferencia y cotizador de envío Andreani por código postal.
-- Carrito lateral con barra de envío gratis, página de carrito y favoritos.
-- Login, registro y "Mi cuenta" con historial de pedidos y seguimiento.
-- Modo claro / oscuro.
+## Cómo se trabaja
 
-**Checkout (3 pasos)**
-- Datos del cliente (compra como invitado o logueado).
-- Entrega: Andreani a domicilio, Andreani a sucursal o retiro gratis en las sucursales Mafer (Concepción y J.B. Alberdi).
-- Pago: Mercado Pago (simulación de Checkout Pro con cuotas) o transferencia bancaria con descuento, CBU/alias copiables y subida de comprobante.
+1. Cada RF es un issue con criterios de aceptación (plantilla "Requisito funcional"), dentro del milestone de su iteración.
+2. Rama desde `develop` con el número del issue: `feat/12-filtros-catalogo`.
+3. Pull request a `develop`. GitHub Actions corre lint, tests, build y migraciones; Vercel publica una vista previa.
+4. Revisión propia al día siguiente y merge. `develop` se despliega solo a **staging**.
+5. Con el OK de Mafer en staging: merge de `develop` a `main`, etiqueta de versión (`v0.2.0`…) y deploy automático a **producción**.
+6. Errores urgentes: rama `hotfix/` desde `main`, con test, y después se lleva también a `develop`.
 
-**Administración (`/admin`)**
-- Resumen con ventas, pedidos, stock bajo.
-- Productos: alta, edición, baja, ocultar/destacar, edición rápida de precio, descuento y stock directo en la tabla, fotos (subir/arrastrar, URL, elegir principal), especificaciones.
-- Ofertas y precios: descuentos masivos por categoría o marca, y aumentos/bajas de precios por %.
-- Pedidos: filtro por estado, detalle, cambiar estado, confirmar transferencias, ver comprobante.
-- Configuración: % de descuento por transferencia, envío gratis, cuotas, datos bancarios.
+Los cambios de base de datos siempre con migración de Prisma, y compatibles con la versión anterior del código, para poder volver atrás con un clic.
 
-## Para pasar a producción
+## Pasos manuales (una sola vez)
 
-- **Backend/API**: productos, usuarios, pedidos y autenticación (JWT) reemplazando `src/context/StoreContext.jsx`.
-- **Mercado Pago**: crear la preferencia en el backend (Checkout Pro o Bricks) y procesar webhooks de pago.
-- **Andreani**: cotizador, sucursales y generación de etiquetas/seguimiento desde el backend con las credenciales de la cuenta.
-- **Imágenes**: subirlas a un storage (S3, Cloudinary) en lugar de guardarlas en el navegador.
+Lo que no se puede automatizar desde el repo:
 
-## Estructura
-
-```
-src/
-  admin/       Panel de administración y formulario de producto
-  components/  Header, footer, carrito lateral, tarjetas, logo y UI común
-  context/     Estado global (carrito, favoritos, sesión, productos, pedidos)
-  data/        Datos de ejemplo
-  pages/       Inicio, catálogo, producto, carrito, checkout, login, cuenta
-  styles.css   Estilos y tokens de color (claro / oscuro)
-```
-
-## Deploy en Vercel
-
-1. En Vercel: **Add New → Project** e importar este repositorio.
-2. Vercel detecta Vite solo. Si pregunta: Build Command `npm run build`, Output Directory `dist`.
-3. **Deploy**. No hace falta configurar variables de entorno.
-
-La app usa rutas con `#` (por ejemplo `/#/productos`), así que funciona en cualquier hosting estático sin reglas extra.
+1. **Neon:** crear el proyecto `mafer` con dos ramas de base, `main` (producción) y `staging`. Copiar las dos connection strings.
+2. **Render:** New → Blueprint → este repositorio. Crea `mafer-api-staging` (rama `develop`) y `mafer-api` (rama `main`). Cargar en cada uno `DATABASE_URL` y `CORS_ORIGINS` (la URL de Vercel de ese ambiente).
+3. **Vercel:** en el proyecto existente, Settings → General → **Root Directory = `frontend`**. En Environment Variables, `VITE_API_URL` con la URL de `mafer-api` para Production y la de `mafer-api-staging` para Preview.
+4. **GitHub:** Settings → Branches → proteger `main` y `develop`: exigir pull request y que pasen los checks de CI.

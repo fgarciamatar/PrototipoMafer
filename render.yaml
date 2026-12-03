@@ -1,0 +1,45 @@
+# Blueprint de Render: dos servicios de la API, uno por ambiente.
+# Render lo lee al crear el Blueprint (New → Blueprint → este repo).
+# Las variables marcadas sync: false se cargan a mano en el panel de Render (nunca en el repo).
+services:
+  - type: web
+    name: mafer-api-staging
+    runtime: node
+    rootDir: backend
+    branch: develop
+    plan: free
+    region: oregon
+    buildCommand: npm ci && npx prisma migrate deploy
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: APP_ENV
+        value: staging
+      - key: DATABASE_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+
+  - type: web
+    name: mafer-api
+    runtime: node
+    rootDir: backend
+    branch: main
+    plan: free
+    region: oregon
+    buildCommand: npm ci && npx prisma migrate deploy
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: APP_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
