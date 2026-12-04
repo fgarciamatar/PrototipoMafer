@@ -8,7 +8,8 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # En pull requests se cancela la corrida vieja; un deploy nunca se corta a la mitad.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   frontend:
@@ -71,3 +72,36 @@ jobs:
             --shadow-database-url postgresql://postgres:postgres@localhost:5432/mafer_shadow \
             --exit-code
       - run: npm test
+
+  docker:
+    name: Imágenes Docker
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t mafer-api backend
+      - run: docker build -t mafer-web frontend
+
+  deploy:
+    name: Deploy al VPS (${{ github.ref_name == 'main' && 'producción' || 'staging' }})
+    needs: [frontend, backend, docker]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    # Los secretos se cargan en Settings → Environments → staging / production.
+    environment: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configurar SSH
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+      - name: Desplegar
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          TARGET: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+        run: ssh -i ~/.ssh/deploy_key "$VPS_USER@$VPS_HOST" "bash -s -- $TARGET $GITHUB_SHA" < deploy/deploy.sh

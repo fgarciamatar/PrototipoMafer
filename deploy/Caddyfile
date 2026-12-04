@@ -1,0 +1,18 @@
+# Caddy corre en el VPS (fuera de Docker): recibe el tráfico de internet
+# y saca solo los certificados HTTPS de Let's Encrypt.
+# Copiar a /etc/caddy/Caddyfile. Las variables van en /etc/default/caddy (ver docs/vps.md).
+
+{$SHOP_DOMAIN} {
+	encode gzip
+	reverse_proxy 127.0.0.1:8080
+}
+
+{$STAGING_DOMAIN} {
+	# Staging es solo para Mafer y para vos: pide usuario y contraseña.
+	basic_auth {
+		mafer {$STAGING_PASSWORD_HASH}
+	}
+	header X-Robots-Tag "noindex, nofollow"
+	encode gzip
+	reverse_proxy 127.0.0.1:8081
+}

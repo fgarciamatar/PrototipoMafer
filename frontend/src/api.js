@@ -1,6 +1,8 @@
 // Cliente de la API de Mafer. En la iteración 1 el catálogo empieza a leerse desde acá
 // en lugar de `context/StoreContext.jsx`.
-const BASE_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:3000').replace(/\/$/, '');
+// En el VPS la tienda y la API comparten dominio (nginx pasa /api al backend), así que
+// por defecto se usa la misma URL. VITE_API_URL solo hace falta si la API vive en otro dominio.
+const BASE_URL = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
 
 export async function api(path, { method = 'GET', body, headers } = {}) {
   const res = await fetch(`${BASE_URL}/api${path}`, {

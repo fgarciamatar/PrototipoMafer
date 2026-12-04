@@ -16,8 +16,8 @@ describe('loadConfig', () => {
     expect(config.corsOrigins).toEqual(['http://localhost:5173']);
   });
 
-  it('toma la versión del commit que despliega Render', () => {
-    const config = loadConfig({ DATABASE_URL: 'x', RENDER_GIT_COMMIT: '0123456789abcdef' });
+  it('toma la versión que pasa el deploy', () => {
+    const config = loadConfig({ DATABASE_URL: 'x', APP_VERSION: '0123456' });
     expect(config.version).toBe('0123456');
   });
 

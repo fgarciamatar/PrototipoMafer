@@ -15,7 +15,7 @@ export function loadConfig(env = process.env) {
   return {
     port,
     env: env.APP_ENV ?? 'local',
-    version: env.APP_VERSION ?? env.RENDER_GIT_COMMIT?.slice(0, 7) ?? 'dev',
+    version: env.APP_VERSION ?? 'dev', // deploy.sh pasa el commit desplegado
     corsOrigins: (env.CORS_ORIGINS ?? 'http://localhost:5173')
       .split(',')
       .map((origin) => origin.trim())

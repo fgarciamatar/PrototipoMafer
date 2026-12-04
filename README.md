@@ -2,15 +2,18 @@
 
 Tienda online de Mafer Ferretería Industrial. Se construye de forma incremental: cada iteración pasa por análisis, diseño, desarrollo, testing, prueba con Mafer y despliegue a producción (ver `docs/iteraciones/`).
 
-| Carpeta | Qué es | Dónde se despliega |
-| --- | --- | --- |
-| `frontend/` | React + Vite. Hoy es el prototipo completo, con datos en el navegador. | Vercel |
-| `backend/` | API en Node + Express + Prisma (PostgreSQL). | Render |
-| `docs/` | Notas de cada iteración. | — |
+Todo se aloja en un VPS de Contabo con Docker: tienda, API y base de datos, en dos ambientes (staging y producción).
+
+| Carpeta | Qué es |
+| --- | --- |
+| `frontend/` | React + Vite. Hoy es el prototipo completo, con datos en el navegador. En el VPS lo sirve nginx. |
+| `backend/` | API en Node + Express + Prisma. |
+| `deploy/` | `docker-compose.yml`, Caddyfile, script de deploy con vuelta atrás automática y backups. |
+| `docs/` | Guía del VPS (`docs/vps.md`) y notas de cada iteración. |
 
 ## Correr en local
 
-Requisitos: Node 22 y PostgreSQL 16 (o una base gratuita de Neon).
+Requisitos: Node 22 y PostgreSQL 16 (o Docker, con el comando de más abajo).
 
 ```bash
 # Backend
@@ -23,7 +26,15 @@ npm run dev                 # http://localhost:3000/api/health
 # Frontend (en otra terminal)
 cd frontend
 npm install
-npm run dev                 # http://localhost:5173
+npm run dev                 # http://localhost:5173 (pasa /api al backend)
+```
+
+Para probar el ambiente completo como en el VPS (necesita Docker):
+
+```bash
+cp deploy/env.example deploy/.env    # completar POSTGRES_PASSWORD
+docker compose -p mafer-local -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
+# http://localhost:8081
 ```
 
 Comandos útiles en cada carpeta: `npm run lint`, `npm test`. En `backend/`, `npm run db:migrate` crea una migración nueva después de cambiar `prisma/schema.prisma`.
@@ -39,18 +50,13 @@ Comandos útiles en cada carpeta: `npm run lint`, `npm test`. En `backend/`, `np
 
 1. Cada RF es un issue con criterios de aceptación (plantilla "Requisito funcional"), dentro del milestone de su iteración.
 2. Rama desde `develop` con el número del issue: `feat/12-filtros-catalogo`.
-3. Pull request a `develop`. GitHub Actions corre lint, tests, build y migraciones; Vercel publica una vista previa.
-4. Revisión propia al día siguiente y merge. `develop` se despliega solo a **staging**.
+3. Pull request a `develop`. GitHub Actions corre lint, tests, build, migraciones y construye las imágenes Docker.
+4. Revisión propia al día siguiente y merge. `develop` se despliega solo a **staging** en el VPS.
 5. Con el OK de Mafer en staging: merge de `develop` a `main`, etiqueta de versión (`v0.2.0`…) y deploy automático a **producción**.
 6. Errores urgentes: rama `hotfix/` desde `main`, con test, y después se lleva también a `develop`.
 
-Los cambios de base de datos siempre con migración de Prisma, y compatibles con la versión anterior del código, para poder volver atrás con un clic.
+Los cambios de base de datos siempre con migración de Prisma, y compatibles con la versión anterior del código, para poder volver atrás. Cada deploy guarda antes una copia de la base y, si la versión nueva no responde, vuelve sola a la anterior.
 
 ## Pasos manuales (una sola vez)
 
-Lo que no se puede automatizar desde el repo:
-
-1. **Neon:** crear el proyecto `mafer` con dos ramas de base, `main` (producción) y `staging`. Copiar las dos connection strings.
-2. **Render:** New → Blueprint → este repositorio. Crea `mafer-api-staging` (rama `develop`) y `mafer-api` (rama `main`). Cargar en cada uno `DATABASE_URL` y `CORS_ORIGINS` (la URL de Vercel de ese ambiente).
-3. **Vercel:** en el proyecto existente, Settings → General → **Root Directory = `frontend`**. En Environment Variables, `VITE_API_URL` con la URL de `mafer-api` para Production y la de `mafer-api-staging` para Preview.
-4. **GitHub:** Settings → Branches → proteger `main` y `develop`: exigir pull request y que pasen los checks de CI.
+Preparar el VPS siguiendo [`docs/vps.md`](docs/vps.md): seguridad, Docker, Caddy (HTTPS), dominio, secretos de GitHub y backups. Después, en GitHub → Settings → Branches, proteger `main` y `develop`: exigir pull request y que pasen los checks de CI.

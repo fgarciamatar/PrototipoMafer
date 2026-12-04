@@ -9,7 +9,7 @@ const server = app.listen(config.port, () => {
   console.log(`API Mafer (${config.env}) escuchando en el puerto ${config.port}`);
 });
 
-// Render manda SIGTERM antes de reemplazar la instancia: cerramos prolijo.
+// Docker manda SIGTERM al reemplazar el contenedor en cada deploy: cerramos prolijo.
 async function shutdown(signal) {
   console.log(`${signal} recibido, cerrando…`);
   server.close(async () => {

@@ -8,11 +8,13 @@ export function createApp({ config, ping }) {
   const app = express();
 
   app.disable('x-powered-by');
+  // En el VPS las peticiones llegan por Caddy y nginx: confiar solo en proxies de la red interna.
+  app.set('trust proxy', 'loopback, uniquelocal');
   app.use(helmet());
   app.use(
     cors({
       origin(origin, callback) {
-        // Sin origin = curl, Render health check o servidor a servidor.
+        // Sin origin = curl, el chequeo de salud del deploy o pedidos del mismo dominio.
         if (!origin || config.corsOrigins.includes(origin)) return callback(null, true);
         return callback(null, false);
       },
